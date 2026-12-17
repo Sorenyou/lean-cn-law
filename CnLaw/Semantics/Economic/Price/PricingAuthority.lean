@@ -195,17 +195,17 @@ structure PricingAct where
   stateCouncilApproved : Bool
   provincialAuthorization : Bool
 
-@[legal_model] def centralPricing : LegalModel (PricingAct → FactStatus) :=
+@[legal_model] def centralPricing : LegalModel (Actor → FactStatus → FactStatus → Bool → FactStatus) :=
   ⟨{ source := art20p1
      methods := [.literal]
      conclusion := "国务院价格主管部门和其他有关部门按照中央定价目录的权限和范围定价；重要的商品和服务价格还须经国务院批准。"
      scopeNote := "只核验第1款列举的中央部门；是否属于“重要的商品和服务”未核明且未经国务院批准时记为未定，不推定无须批准。"
      externalFacts := ["定价机关、是否符合中央定价目录、是否属于重要的商品和服务、是否经国务院批准。"] },
-   fun act =>
-     match act.actor with
+   fun actor withinCatalog important stateCouncilApproved =>
+     match actor with
      | .stateCouncilPriceDept | .stateCouncilOtherDept =>
-       FactStatus.and act.withinCatalog
-         (if act.stateCouncilApproved then .established else FactStatus.not act.important)
+       FactStatus.and withinCatalog
+         (if stateCouncilApproved then .established else FactStatus.not important)
      | _ => .negated⟩
 
 @[legal_model] def provincialPricing : LegalModel (PricingAct → FactStatus) :=
@@ -239,7 +239,8 @@ structure PricingAct where
      externalFacts := ["定价机关、目录范围、重要性、国务院批准与省级授权。"]
      supporting := [⟨art20p2, .relatedProvision, "第20条第2款省级部门定价"⟩,
        ⟨art20p3, .relatedProvision, "第20条第3款市、县人民政府经授权定价"⟩] },
-   fun act => FactStatus.or (centralPricing.expected act)
+   fun act => FactStatus.or
+     (centralPricing.expected act.actor act.withinCatalog act.important act.stateCouncilApproved)
      (FactStatus.or (provincialPricing.expected act) (cityCountyPricing.expected act))⟩
 
 theorem catalog_scope_is_necessary (a : Actor) (i : FactStatus) (ap au : Bool) :
